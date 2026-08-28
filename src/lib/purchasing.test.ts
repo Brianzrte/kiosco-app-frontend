@@ -6,31 +6,28 @@ import {
   buildPurchasesBySupplierQuery,
   buildReceptionPayload,
   classifyPurchaseOrderSchedule,
+  buildReplenishmentSuggestionsQuery,
   derivePurchaseOrderPreloadDraft,
   describeReceptionLineResolution,
-  filterIncompleteDataSuggestions,
+  filterProductsByName,
   formatQuantity,
   hasSupplierAssociation,
   isValidReceivedQuantity,
   isValidPurchaseQuantity,
+  normalizeSuggestedQuantity,
   purchaseOrderPreloadExclusionReasonLabel,
   purchaseOrderStatusLabel,
+  purchaseOrderSupplierLabel,
   purchaseOrderScheduleBounds,
   purchasePaymentMethodLabel,
   quantityUnit,
   ReceptionResolutionState,
-  splitReplenishmentSuggestions,
   summarizePurchaseOrderDraft,
   summarizeReceptionResolution,
   supplierLabel,
   toOrderedAtPayload,
 } from "./purchasing";
-import {
-  Product,
-  ProductSupplier,
-  PurchaseOrderItem,
-  ReplenishmentSuggestion,
-} from "./types";
+import { Product, ProductSupplier, PurchaseOrderItem } from "./types";
 
 describe("buildPurchaseOrdersQuery", () => {
   it("omits empty filters while preserving pagination", () => {
@@ -187,10 +184,28 @@ describe("purchasing display labels", () => {
     expect(purchaseOrderStatusLabel("PENDING")).toBe("Pendiente");
     expect(purchasePaymentMethodLabel("account")).toBe("Cuenta corriente");
     expect(
-      supplierLabel({ id: "supplier-1", name: "Mayorista", active: true, phone: null, address: null, visit_frequency_days: null, visit_notes: null, notes: null }),
+      supplierLabel({
+        id: "supplier-1",
+        name: "Mayorista",
+        active: true,
+        phone: null,
+        address: null,
+        visit_frequency_days: null,
+        visit_notes: null,
+        notes: null,
+      }),
     ).toBe("Mayorista");
     expect(
-      supplierLabel({ id: "supplier-1", name: "Mayorista", active: false, phone: null, address: null, visit_frequency_days: null, visit_notes: null, notes: null }),
+      supplierLabel({
+        id: "supplier-1",
+        name: "Mayorista",
+        active: false,
+        phone: null,
+        address: null,
+        visit_frequency_days: null,
+        visit_notes: null,
+        notes: null,
+      }),
     ).toBe("Mayorista (inactivo)");
   });
 });
@@ -207,56 +222,75 @@ describe("formatQuantity", () => {
   });
 });
 
-function suggestion(
-  overrides: Partial<ReplenishmentSuggestion> = {},
-): ReplenishmentSuggestion {
-  return {
-    product_id: "product-1",
-    product_name: "Producto",
-    explanation: "explicación",
-    ...overrides,
-  };
-}
-
-describe("splitReplenishmentSuggestions", () => {
-  it("splits a mix of low-stock and incomplete-data suggestions", () => {
-    const lowStockItem = suggestion({
-      product_id: "product-1",
-      suggested_quantity: 5,
-    });
-    const incompleteItem = suggestion({ product_id: "product-2" });
-    const result = splitReplenishmentSuggestions([
-      lowStockItem,
-      incompleteItem,
-    ]);
-    expect(result.lowStock).toEqual([lowStockItem]);
-    expect(result.incompleteData).toEqual([incompleteItem]);
+describe("purchaseOrderSupplierLabel", () => {
+  it("returns 'Sin proveedor' when the supplier name is null", () => {
+    expect(purchaseOrderSupplierLabel(null)).toBe("Sin proveedor");
   });
 
-  it("keeps all items under low-stock when every quantity is positive", () => {
-    const items = [
-      suggestion({ product_id: "product-1", suggested_quantity: 3 }),
-      suggestion({ product_id: "product-2", suggested_quantity: 1 }),
-    ];
-    const result = splitReplenishmentSuggestions(items);
-    expect(result.lowStock).toEqual(items);
-    expect(result.incompleteData).toEqual([]);
+  it("returns 'Sin proveedor' for an undefined or blank name", () => {
+    expect(purchaseOrderSupplierLabel(undefined)).toBe("Sin proveedor");
+    expect(purchaseOrderSupplierLabel("")).toBe("Sin proveedor");
+    expect(purchaseOrderSupplierLabel("   ")).toBe("Sin proveedor");
   });
 
-  it("keeps all items under incomplete data when every quantity is null", () => {
-    const items = [
-      suggestion({ product_id: "product-1" }),
-      suggestion({ product_id: "product-2" }),
-    ];
-    const result = splitReplenishmentSuggestions(items);
-    expect(result.lowStock).toEqual([]);
-    expect(result.incompleteData).toEqual(items);
+  it("returns the supplier name when present", () => {
+    expect(purchaseOrderSupplierLabel("Distribuidora Norte")).toBe(
+      "Distribuidora Norte",
+    );
+  });
+});
+
+describe("buildReplenishmentSuggestionsQuery", () => {
+  it("returns an empty string when no supplier is given", () => {
+    expect(buildReplenishmentSuggestionsQuery()).toBe("");
+    expect(buildReplenishmentSuggestionsQuery("")).toBe("");
   });
 
-  it("returns two empty arrays for an empty input", () => {
-    const result = splitReplenishmentSuggestions([]);
-    expect(result.lowStock).toEqual([]);
-    expect(result.incompleteData).toEqual([]);
+  it("sets supplier_id when a supplier is given", () => {
+    expect(buildReplenishmentSuggestionsQuery("supplier-9")).toBe(
+      "supplier_id=supplier-9",
+    );
+  });
+});
+
+describe("normalizeSuggestedQuantity", () => {
+  it("drops trailing zeros of a fixed-decimal quantity", () => {
+    expect(normalizeSuggestedQuantity("8.000")).toBe("8");
+    expect(normalizeSuggestedQuantity("8.500")).toBe("8.5");
+    expect(normalizeSuggestedQuantity("0.250")).toBe("0.25");
+  });
+
+  it("leaves an integer string untouched", () => {
+    expect(normalizeSuggestedQuantity("12")).toBe("12");
+  });
+
+  it("keeps a valid quantity that isValidPurchaseQuantity accepts", () => {
+    const normalized = normalizeSuggestedQuantity("8.000");
+    expect(isValidPurchaseQuantity(normalized)).toBe(true);
+  });
+});
+
+describe("filterProductsByName", () => {
+  const items = [
+    product({ id: "product-1", name: "Yerba Mate" }),
+    product({ id: "product-2", name: "Azúcar Rubia" }),
+  ];
+
+  it("returns every product for an empty term", () => {
+    expect(filterProductsByName(items, "")).toEqual(items);
+    expect(filterProductsByName(items, "   ")).toEqual(items);
+  });
+
+  it("returns only products whose name partially matches the term", () => {
+    expect(filterProductsByName(items, "mate")).toEqual([items[0]]);
+  });
+
+  it("returns an empty array when no product matches", () => {
+    expect(filterProductsByName(items, "café")).toEqual([]);
+  });
+
+  it("matches regardless of the term's letter case", () => {
+    expect(filterProductsByName(items, "AZÚCAR")).toEqual([items[1]]);
   });
 });
 
@@ -270,35 +304,6 @@ function association(
     ...overrides,
   };
 }
-
-describe("filterIncompleteDataSuggestions", () => {
-  const items = [
-    suggestion({ product_id: "product-1", product_name: "Yerba Mate" }),
-    suggestion({ product_id: "product-2", product_name: "Azúcar Rubia" }),
-  ];
-
-  it("returns every item for an empty term", () => {
-    expect(filterIncompleteDataSuggestions(items, "")).toEqual(items);
-    expect(filterIncompleteDataSuggestions(items, "   ")).toEqual(items);
-  });
-
-  it("returns only items whose name partially matches the term", () => {
-    expect(filterIncompleteDataSuggestions(items, "mate")).toEqual([items[0]]);
-  });
-
-  it("returns an empty array when no item matches", () => {
-    expect(filterIncompleteDataSuggestions(items, "café")).toEqual([]);
-  });
-
-  it("matches regardless of the term's letter case", () => {
-    expect(filterIncompleteDataSuggestions(items, "AZÚCAR")).toEqual([
-      items[1],
-    ]);
-    expect(filterIncompleteDataSuggestions(items, "yerba mate")).toEqual([
-      items[0],
-    ]);
-  });
-});
 
 describe("hasSupplierAssociation", () => {
   it("returns false for an empty list", () => {
@@ -720,9 +725,9 @@ describe("purchaseOrderPreloadExclusionReasonLabel", () => {
 
 describe("describeReceptionLineResolution", () => {
   it("describes a fully received line with the requested quantity", () => {
-    expect(describeReceptionLineResolution({ action: "received_all" }, "5")).toBe(
-      "Recibido completo: 5/5",
-    );
+    expect(
+      describeReceptionLineResolution({ action: "received_all" }, "5"),
+    ).toBe("Recibido completo: 5/5");
   });
 
   it("describes a partially received line with quantity and reason", () => {
@@ -730,10 +735,10 @@ describe("describeReceptionLineResolution", () => {
       describeReceptionLineResolution(
         {
           action: "received_partial",
-        receivedQuantity: "2",
+          receivedQuantity: "2",
           reason: "Faltó stock",
         },
-      "5",
+        "5",
       ),
     ).toBe("Recibido parcial: 2 de 5 · Motivo: Faltó stock");
   });
@@ -742,7 +747,7 @@ describe("describeReceptionLineResolution", () => {
     expect(
       describeReceptionLineResolution(
         { action: "not_delivered", reason: "No llegó" },
-      "5",
+        "5",
       ),
     ).toBe("Fuera del pedido · Motivo: No llegó");
   });

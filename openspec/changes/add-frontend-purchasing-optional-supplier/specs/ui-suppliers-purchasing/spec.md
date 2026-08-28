@@ -15,20 +15,84 @@ The frontend SHALL let Admin and Inventory create a pending purchase order using
 - **WHEN** an authorized user leaves the supplier field unselected and submits an otherwise valid order with catalogued items
 - **THEN** the order is created and displayed as pending without a supplier, using the "Sin proveedor" label instead of a blank or undefined value
 
+#### Scenario: Item product has no association with the selected supplier
+- **WHEN** a supplier is selected and the user picks, for an item, a product with no active association (preferred or not) with that supplier
+- **THEN** the item shows an inline warning stating that the selected product is not associated with the supplier and offers an action to associate it
+
+#### Scenario: Item product already has an association with the selected supplier
+- **WHEN** a supplier is selected and the user picks, for an item, a product that already has an active association with that supplier, whether or not it is the preferred one
+- **THEN** no association warning is shown for that item
+
+#### Scenario: Associate the product to the supplier inline
+- **WHEN** the user activates the association action shown for an item's warning
+- **THEN** the frontend re-reads the product's current supplier associations, adds the selected supplier as a non-preferred association without a replenishment frequency, resends the complete associations list, and preserves all previously existing associations
+
+#### Scenario: Inline association succeeds
+- **WHEN** the inline association request succeeds
+- **THEN** the warning for that item disappears, a success confirmation is shown, and the in-progress order — its other items, quantities and unit costs — is neither cleared nor reloaded
+
+#### Scenario: Inline association fails
+- **WHEN** the inline association request fails
+- **THEN** the warning remains visible, the backend error message is shown inline for that item, and the rest of the form keeps its entered values
+
+#### Scenario: No supplier selected skips the association check
+- **WHEN** no supplier is selected for the draft order
+- **THEN** no item evaluates or shows an association warning
+
+#### Scenario: Changing the item's product replaces a stale warning
+- **WHEN** the user changes the product of an item more than once before submitting the order
+- **THEN** each change triggers its own association check for that item and no warning from a previously selected product remains visible
+
+#### Scenario: Valid order shows a confirmation summary before creation
+- **WHEN** the user submits an order that passes the existing field validation
+- **THEN** the frontend shows a confirmation summary listing each item's product, quantity, unit cost and subtotal, plus the order total, instead of immediately creating the order
+
+#### Scenario: Confirming the summary creates the order
+- **WHEN** the user confirms the order from the summary
+- **THEN** the frontend sends `POST /purchase-orders` and, on success, follows the same existing behavior (success confirmation and redirect to the created order)
+
+#### Scenario: Canceling the summary discards nothing
+- **WHEN** the user cancels or closes the confirmation summary without confirming
+- **THEN** no request is sent and the form keeps every item, quantity and cost exactly as entered
+
+#### Scenario: Order creation fails after confirmation
+- **WHEN** `POST /purchase-orders` fails after the user confirms the summary
+- **THEN** the summary stays open with the backend error message shown inline, and the user can retry without reopening or rebuilding the summary
+
+#### Scenario: Filter products in an item's combobox
+- **WHEN** the user types in an item's product combobox
+- **THEN** the frontend filters the already-loaded product catalog by name client-side and shows a keyboard-navigable list of matching results
+
+#### Scenario: No product matches the combobox search term
+- **WHEN** no product in the catalog matches the typed term
+- **THEN** the combobox shows an explanatory inline message instead of an empty results list
+
+#### Scenario: Select a product from the combobox
+- **WHEN** the user picks a result from the item's combobox, by mouse or keyboard
+- **THEN** the item's product is set to the selected product, the same way selecting a `<select>` option did, and any dependent behavior for that item (such as the supplier association check) reacts to the new product exactly as before
+
 ### Requirement: Replenishment suggestions require review
-The frontend SHALL display backend-generated replenishment suggestions that account for current stock, sales volume, replenishment frequency and product–supplier relationships. It SHALL let an authorized user review and adjust a suggestion before creating a purchase order, and SHALL never calculate the suggestion or create an order automatically in the browser. WHEN the user has selected an active supplier for the draft order, the frontend SHALL scope the displayed suggestions to products with any association — preferred or not — with that supplier, and SHALL show a supplier-specific empty state distinct from the general no-replenishment-needed empty state when no such product needs replenishment.
+The frontend SHALL display one backend-generated, reviewable purchase-priority list before creating a purchase order, and SHALL never calculate its priority, coverage or quantity in the browser. The backend list SHALL use confirmed sales from the previous 7 business days and current stock to return only products requiring replenishment, ordered from lowest stock coverage to highest. Every suggestion SHALL expose its product, sales in that window, current stock, estimated coverage, backend-provided rationale and suggested quantity. WHEN no supplier is selected, the frontend SHALL show the complete prioritized list. WHEN the user has selected an active supplier, the frontend SHALL scope the same list to products with any association — preferred or not — with that supplier, and SHALL show a supplier-specific empty state distinct from the general no-replenishment-needed empty state when no such product needs replenishment. The user SHALL be able to adjust a suggested quantity before adding the product to the draft.
 
 #### Scenario: Review a suggestion
 - **WHEN** the backend returns replenishment items
-- **THEN** each item and its backend-provided rationale is visible before the user creates an order
+- **THEN** each item shows its seven-day sales, current stock, coverage, suggested quantity and backend-provided rationale before the user adds it to the order
 
 #### Scenario: No replenishment required
 - **WHEN** the backend returns no replenishment suggestion
 - **THEN** the frontend shows an empty state explaining that no replenishment is currently required
 
-#### Scenario: Planning data is incomplete
-- **WHEN** the backend reports that a product lacks planning data
-- **THEN** the frontend displays the backend-provided reason and does not guess a quantity or supplier
+#### Scenario: Supplier-free purchase priority
+- **WHEN** an authorized user opens the new-order form without selecting a supplier
+- **THEN** the form shows the complete backend-prioritized replenishment list ordered by lowest coverage, without requiring a preferred supplier or replenishment frequency to make a sold product eligible
+
+#### Scenario: Seven-day coverage drives priority
+- **WHEN** two products require replenishment and one has fewer estimated coverage days from its current stock and seven-day sales
+- **THEN** the lower-coverage product appears first in the list
+
+#### Scenario: Suggested quantity can be adjusted
+- **WHEN** the user changes a suggestion's quantity before adding it to the draft
+- **THEN** the adjusted quantity is used for that draft item and the frontend does not recalculate the backend recommendation
 
 #### Scenario: Suggestions scoped to the selected supplier
 - **WHEN** the user selects an active supplier for the draft order

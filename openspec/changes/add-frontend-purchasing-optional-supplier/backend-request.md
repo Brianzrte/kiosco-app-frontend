@@ -1,10 +1,10 @@
-# Solicitud de contrato backend: pedido sin proveedor y sugerencias acotadas a cualquier proveedor asociado
+# Solicitud de contrato backend: pedido sin proveedor y lista de compra priorizada
 
-Actualizado: 2026-07-30. Este documento describe una necesidad todavía **no implementada** en el backend; ninguna parte del frontend descripta en `design.md` se implementa o mockea hasta que esta solicitud se despliegue y se verifique contra una instancia real.
+Actualizado: 2026-08-16. Los puntos 1, 2, 3 y 5 de esta solicitud están desplegados y verificados contra la instancia de prueba. El punto 4 (reporte por proveedor) sigue sin una definición explícita y queda fuera del alcance implementable de este change.
 
 ## Contexto y necesidad de usuario
 
-Admin e Inventory necesitan registrar compras ocasionales o de proveedores no dados de alta sin perder la auditoría del pedido en el sistema, y necesitan que la lista de sugerencias de reposición se acote al proveedor que eligieron al crear un pedido, considerando cualquier asociación producto-proveedor (no sólo la preferida). Ninguno de los dos comportamientos es posible contra el backend desplegado hoy.
+Admin e Inventory necesitan registrar compras ocasionales o de proveedores no dados de alta sin perder la auditoría del pedido en el sistema. Antes de crear ese pedido necesitan una lista útil para decidir qué comprar: productos con riesgo de quiebre ordenados por ventas confirmadas de los últimos 7 días frente al stock actual. Si eligen proveedor, necesitan la misma lista acotada a cualquier asociación producto-proveedor, no sólo la preferida. Ninguno de estos comportamientos es posible contra el backend desplegado hoy.
 
 ## Evidencia consultada (2026-07-30)
 
@@ -16,12 +16,19 @@ Admin e Inventory necesitan registrar compras ocasionales o de proveedores no da
 - `../backend/internal/reporting/application/purchases_by_supplier.go`: `PurchasesBySupplierInput.SupplierID` ya es un filtro opcional (`strings.TrimSpace` vacío ⇒ `nil`), pero la consulta agrupa exclusivamente por proveedor: no hay evidencia de un tratamiento explícito para pedidos sin proveedor una vez que existan.
 - `../backend/internal/bootstrap/router.go:183-184`: `POST /purchase-orders` y `GET /purchase-orders/suggestions` usan `creationWrapped` (Admin, Inventory); ningún cambio de rol se solicita en este documento.
 
+## Evidencia consultada (2026-08-07)
+
+- `../backend/internal/purchasing/transport/http/dto.go`: el nuevo contrato desplegado de `GET /purchase-orders/suggestions` (`replenishmentSuggestionResponse`) devuelve `product_id`, `product_name`, `sales_last_7_days`, `current_stock`, `coverage_days` (nullable), `suggested_quantity` y `explanation`. Ya no expone `supplier_id` por sugerencia ni el concepto de filas "con datos incompletos / sin proveedor preferido".
+- `../backend/internal/catalog/transport/http/dto.go` (`productResponse`): el listado `GET /products` no expone ningún campo de proveedor ni estado de asociación de proveedor por producto.
+- El único dato de asociación de proveedor accesible hoy es per-producto: `GET /products/{id}/suppliers`. No existe endpoint ni filtro que liste los productos según tengan o no un proveedor preferido asociado.
+
 ## Estado actual verificado
 
-- `POST /purchase-orders` rechaza cualquier request sin `supplier_id`.
-- Las respuestas de pedido (creación, detalle, listado) siempre devuelven `supplier_id`/`supplier_name` como string no vacío, porque el dominio no admite hoy un pedido sin proveedor.
-- `GET /purchase-orders/suggestions` no tiene forma de acotar la respuesta a un proveedor, ni siquiera considerando sólo el preferido.
-- `GET /reports/purchases/by-supplier` ya acepta `supplier_id` opcional, pero no hay pedidos sin proveedor en el dominio actual, por lo que no existe comportamiento definido para ese caso.
+- `POST /purchase-orders` acepta `supplier_id` ausente y crea pedidos `PENDING` sin proveedor.
+- Creación, detalle y listado devuelven `supplier_id`/`supplier_name` como `null` para esos pedidos.
+- `GET /purchase-orders/suggestions` acepta `supplier_id` opcional y devuelve la lista única priorizada de siete días con ventas, stock, cobertura, cantidad sugerida y explicación.
+- `GET /products?without_preferred_supplier=true` lista los candidatos para la herramienta de asociación sin N+1.
+- `GET /reports/purchases/by-supplier` todavía no define un bucket ni una exclusión explícita para pedidos sin proveedor; el frontend no inventa esa representación.
 
 ## Contrato mínimo solicitado
 
@@ -33,18 +40,29 @@ Admin e Inventory necesitan registrar compras ocasionales o de proveedores no da
 
 `purchaseOrderResponse.SupplierID`, `purchaseOrderDetailResponse.SupplierID`/`SupplierName` y `purchaseOrderListItemResponse.SupplierName` deben poder ser `null` cuando el pedido no tiene proveedor asociado, en creación, detalle y listado/historial.
 
-### 3. Sugerencias acotadas por cualquier proveedor asociado
+### 3. Lista de compra priorizada y acotada por cualquier proveedor asociado
 
-`GET /purchase-orders/suggestions` debe permitir obtener sugerencias limitadas a los productos que tienen alguna asociación (preferida o no) con un proveedor dado. Dos formas alternativas cumplen el requisito, y backend decide cuál implementar:
+`GET /purchase-orders/suggestions` debe aceptar `supplier_id` opcional. Sin ese parámetro, debe devolver los productos activos que requieren reposición, ordenados por menor cobertura estimada; con el parámetro, sólo los que tengan cualquier asociación activa con ese proveedor, preferida o no, en el mismo orden.
 
-- un parámetro de consulta (por ejemplo `supplier_id`) que filtre el resultado server-side; o
-- un campo de respuesta que exponga todas las asociaciones de cada producto (no sólo la preferida), para que el frontend filtre sobre un dato ya completo.
+La política inicial es fija: la demanda se calcula exclusivamente con ventas confirmadas de los últimos **7 días de negocio**. Para cada producto devuelto, la respuesta debe incluir `product_id`, `product_name`, `sales_last_7_days`, `current_stock`, `coverage_days` nullable cuando no haya ventas, `suggested_quantity` y `explanation`. La cantidad sugerida debe cubrir el mayor entre el mínimo de stock configurado y las ventas de esos 7 días, menos el stock disponible; backend define el formato decimal consistente con productos pesables y unitarios. El orden lo calcula backend: menor `coverage_days` primero para productos con ventas, y luego los productos sin ventas que todavía requieran reposición por su mínimo.
 
-**Ambigüedad de negocio a resolver por backend:** si un producto tiene más de un proveedor asociado, cada uno con su propia `replenishment_frequency_days`, no está definido con qué frecuencia calcular `suggested_quantity` cuando se piden sugerencias para un proveedor que no es el preferido del producto (hoy la fórmula usa siempre la frecuencia del preferido). El frontend no recalcula ni infiere una frecuencia alternativa; backend debe fijar y documentar el criterio.
+No se solicita una configuración de ventana todavía. La futura sección "Configuración de tu negocio" podría hacerla editable, pero ese campo, su autorización y su persistencia quedan fuera de este contrato.
 
 ### 4. Tratamiento de pedidos sin proveedor en el reporte agregado
 
 `GET /reports/purchases/by-supplier` debe documentar explícitamente cómo trata un pedido sin proveedor una vez que el punto 1 se despliegue: excluirlo del agregado por proveedor, o exponer un bucket "Sin proveedor" propio. El frontend implementa la representación correspondiente sólo después de que esta decisión se documente y despliegue.
+
+### 5. Fuente de datos de productos sin proveedor preferido para la herramienta de asociación
+
+La herramienta de asociación de proveedor (`src/components/suppliers/AssociateProductPopover.tsx`, heredada del sibling archivado `add-frontend-purchasing-supplier-item-association`) necesita listar los productos que NO tienen un proveedor preferido asociado, como candidatos a asociar desde la ficha de proveedor. Hasta ahora obtenía esos candidatos de `GET /purchase-orders/suggestions` (filas "con datos incompletos / sin proveedor preferido", vía los helpers `splitReplenishmentSuggestions` / `filterIncompleteDataSuggestions`). El nuevo contrato de sugerencias (punto 3, ya desplegado) eliminó esa fuente: ya no expone `supplier_id` por sugerencia ni ese concepto de filas incompletas.
+
+Se solicita una fuente de datos que liste los productos sin proveedor preferido asociado sin depender del endpoint de sugerencias. La forma exacta queda a definición de backend; alternativas válidas:
+
+- un filtro sobre `GET /products` (por ejemplo `?without_preferred_supplier=true`) que devuelva sólo esos productos;
+- exponer el estado de asociación de proveedor por producto en el listado `GET /products` (por ejemplo un `has_preferred_supplier` booleano), de modo que el frontend pueda filtrar sin una consulta por producto;
+- un endpoint dedicado que devuelva esos candidatos.
+
+Cualquiera de las tres cumple el requisito. La respuesta debe permitir identificar cada producto candidato (al menos `product_id` y `product_name`) sin obligar al frontend a derivar la clasificación de negocio "sin proveedor preferido" ni a consultar `GET /products/{id}/suppliers` producto por producto (anti-patrón N+1 que `design.md` prohíbe). No se solicita cambio de rol: la herramienta vive en la ficha de proveedor, ya autorizada para Admin/Inventory.
 
 ## Roles y errores
 
@@ -54,7 +72,7 @@ Sin cambios de rol: `POST /purchase-orders` y `GET /purchase-orders/suggestions`
 
 1. Backend implementa y despliega los cuatro puntos anteriores en una instancia verificable.
 2. El frontend previo (que siempre envía `supplier_id` y siempre lee `supplier_name` como string no nulo) sigue funcionando contra el contrato ampliado mientras el campo permanezca opcional en request y sólo nullable en response cuando efectivamente no haya proveedor: ningún pedido migrado pierde su proveedor existente.
-3. Se coordina con `add-frontend-purchasing-supplier-item-association` (ya implementable) para no introducir una regresión en las dos secciones de sugerencias sin proveedor seleccionado ni en el warning de asociación inline.
+3. Se coordina con `add-frontend-purchasing-supplier-item-association` para preservar el warning de asociación inline y reemplazar sólo su presentación anterior de sugerencias en dos secciones.
 
 ## Impacto y bloqueo en el frontend
 
@@ -64,8 +82,9 @@ Bloquea por completo la implementación de:
 - `src/lib/types.ts` (`PurchaseOrder.supplier_id`/`supplier_name`, `PurchaseOrderListItem.supplier_name` nullable).
 - `src/components/purchasing/PurchasingHubView.tsx`, `src/components/purchasing/PurchaseOrdersHistoryView.tsx`, `src/components/receiving/ReceivingDetailView.tsx` (rótulo "Sin proveedor").
 - Cualquier cambio a `src/components/reports/PurchasesReportView.tsx`, condicionado además a que backend resuelva el punto 4.
+- `src/components/suppliers/AssociateProductPopover.tsx`: el recableo de esta herramienta a la nueva fuente de datos queda bloqueado por el punto 5. Migrar el tipo `ReplenishmentSuggestion` al nuevo contrato (sección 5 del change) rompe su fuente actual de candidatos "sin proveedor preferido", y sin el punto 5 no hay forma de reconstruirla sin derivar una clasificación de negocio en el cliente ni caer en el N+1 sobre `GET /products/{id}/suppliers`.
 
-Ninguna de estas superficies se implementa ni se mockea contra un contrato no confirmado.
+Ninguna superficie dependiente de los puntos 1–5 se implementa ni se mockea contra un contrato no confirmado.
 
 ## Criterio de desbloqueo frontend
 
@@ -73,9 +92,10 @@ Una instancia backend accesible:
 
 1. acepta `POST /purchase-orders` sin `supplier_id` y crea el pedido `PENDING` sin proveedor;
 2. devuelve `supplier_id`/`supplier_name` `null` para ese pedido en creación, detalle y listado;
-3. acota `GET /purchase-orders/suggestions` a un proveedor considerando cualquier asociación, con su criterio de frecuencia documentado;
+3. devuelve la lista priorizada de siete días con todas sus métricas, y `supplier_id` la acota a cualquier asociación activa sin cambiar la fórmula ni el orden;
 4. documenta y, si corresponde, expone el tratamiento de pedidos sin proveedor en `GET /reports/purchases/by-supplier`;
-5. rechaza combinaciones inválidas con status y mensaje verificables.
+5. expone una fuente de datos (filtro sobre `GET /products`, campo de estado de asociación por producto, o endpoint dedicado) que liste los productos sin proveedor preferido asociado, con al menos `product_id` y `product_name`, sin depender de `GET /purchase-orders/suggestions` ni obligar a consultar `GET /products/{id}/suppliers` producto por producto;
+6. rechaza combinaciones inválidas con status y mensaje verificables.
 
 ## Fuera de alcance
 

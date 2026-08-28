@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useNavigationRouter } from "@/components/shell/useNavigationRouter";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { IconInfoCircle } from "@/components/ui/icons";
@@ -11,6 +11,7 @@ import { ErrorState, LoadingState } from "@/components/ui/states";
 import { ApiError, api } from "@/lib/api";
 import {
   buildLastPurchaseOrderQuery,
+  buildReplenishmentSuggestionsQuery,
   derivePurchaseOrderPreloadDraft,
   PurchaseOrderPreloadDraft,
   purchaseOrderPreloadExclusionReasonLabel,
@@ -48,7 +49,7 @@ function emptyDraftItem(): DraftItem {
 type PreloadStatus = "idle" | "loading" | "loaded" | "empty" | "error";
 
 export function PurchaseOrderForm() {
-  const router = useRouter();
+  const router = useNavigationRouter();
   const toast = useToast();
   const [supplierId, setSupplierId] = useState("");
   const [orderedAt, setOrderedAt] = useState("");
@@ -85,10 +86,17 @@ export function PurchaseOrderForm() {
     [],
   );
   const { data, error } = useLoad(fetcher);
-  const suggestionsFetcher = useCallback(
-    () => api<ReplenishmentSuggestionsList>("/purchase-orders/suggestions"),
-    [],
-  );
+  // Suggestions scope to the selected supplier (any active association) and
+  // fall back to the full priority list when none is chosen. The fetcher's
+  // identity changes with `supplierId`, so `useLoad` re-requests on change.
+  const suggestionsFetcher = useCallback(() => {
+    const query = buildReplenishmentSuggestionsQuery(supplierId);
+    return api<ReplenishmentSuggestionsList>(
+      query
+        ? `/purchase-orders/suggestions?${query}`
+        : "/purchase-orders/suggestions",
+    );
+  }, [supplierId]);
   const { data: suggestions } = useLoad(suggestionsFetcher);
 
   const runPreload = useCallback(
@@ -181,11 +189,11 @@ export function PurchaseOrderForm() {
     });
   }
 
-  function addSuggestion(productId: string, quantity: number | undefined) {
+  function addSuggestion(productId: string, quantity: string) {
     const nextItem = {
       id: nextItemId(),
       productId,
-      quantity: String(quantity ?? 1),
+      quantity: quantity.trim() || "1",
       unitCost: "",
     };
     setItems((current) =>
@@ -197,8 +205,8 @@ export function PurchaseOrderForm() {
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (!supplierId || !orderedAt || items.length === 0) {
-      setFormError("Completá proveedor, fecha y al menos un producto.");
+    if (!orderedAt || items.length === 0) {
+      setFormError("Completá la fecha y al menos un producto.");
       return;
     }
     if (
@@ -225,9 +233,11 @@ export function PurchaseOrderForm() {
       const order = await api<PurchaseOrder>("/purchase-orders", {
         method: "POST",
         body: {
-          supplier_id: supplierId,
+          ...(supplierId ? { supplier_id: supplierId } : {}),
           ordered_at: toOrderedAtPayload(orderedAt),
-          ...(expectedAt ? { expected_at: toOrderedAtPayload(expectedAt) } : {}),
+          ...(expectedAt
+            ? { expected_at: toOrderedAtPayload(expectedAt) }
+            : {}),
           items: items.map((item) => ({
             product_id: item.productId,
             quantity: item.quantity,
@@ -294,11 +304,18 @@ export function PurchaseOrderForm() {
               compact
               value={expectedAt}
               onChange={(event) => setExpectedAt(event.target.value)}
-              error={formError?.includes("fecha objetivo") ? formError : undefined}
+              error={
+                formError?.includes("fecha objetivo") ? formError : undefined
+              }
             />
-            <p className="text-xs text-text-secondary">Indicá cuándo esperás que llegue el pedido.</p>
+            <p className="text-xs text-text-secondary">
+              Indicá cuándo esperás que llegue el pedido.
+            </p>
             {orderedAt && expectedAt && expectedAt < orderedAt && (
-              <p className="text-xs text-warning" role="status">La fecha objetivo es anterior a la fecha de creación. Podés continuar, pero el backend puede rechazarla.</p>
+              <p className="text-xs text-warning" role="status">
+                La fecha objetivo es anterior a la fecha de creación. Podés
+                continuar, pero el backend puede rechazarla.
+              </p>
             )}
           </div>
         </div>
@@ -437,6 +454,7 @@ export function PurchaseOrderForm() {
         </div>
         <ReplenishmentSuggestionsPanel
           suggestions={suggestions}
+          hasSupplier={Boolean(supplierId)}
           onAddSuggestion={addSuggestion}
         />
         {formError && !confirmOpen && (

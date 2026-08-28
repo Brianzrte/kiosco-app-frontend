@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { KeyboardEvent, useCallback, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useNavigationRouter } from "@/components/shell/useNavigationRouter";
 import { Badge, Tone } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Input, Select } from "@/components/ui/Input";
@@ -18,6 +18,7 @@ import {
   purchaseOrderScheduleBounds,
   PURCHASE_ORDER_PAGE_SIZE,
   purchaseOrderStatusLabel,
+  purchaseOrderSupplierLabel,
 } from "@/lib/purchasing";
 import { hasUncataloguedItems } from "@/lib/receiving";
 import { hasAnyRole } from "@/lib/roleAccess";
@@ -73,7 +74,7 @@ function EmptyScheduleState({
 }
 
 export function PurchasingHubView({ roles }: { roles: Role[] }) {
-  const router = useRouter();
+  const router = useNavigationRouter();
   const canManage = hasAnyRole(roles, ["admin", "inventory"]);
   const today = todayISO();
   const [supplierId, setSupplierId] = useState("");
@@ -142,7 +143,7 @@ export function PurchasingHubView({ roles }: { roles: Role[] }) {
                 <li key={order.id} role="button" tabIndex={0} onClick={() => openOrder(order.id)} onKeyDown={(event) => onRowKeyDown(event, order.id)} className={`flex cursor-pointer flex-col gap-4 rounded-app border bg-surface p-4 shadow-soft transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] hover:bg-surface-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary sm:flex-row sm:items-center sm:gap-4 sm:p-5 ${overdue ? "border-error/40" : "border-border hover:border-border-hover"}`}>
                   <span aria-hidden="true" className="flex size-11 shrink-0 items-center justify-center rounded-app bg-primary-light text-(--color-primary-strong)"><IconTruck className="size-5" /></span>
                   <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2"><p className="truncate text-base font-semibold text-text-primary">{order.supplier_name}</p>{hasUncataloguedItems(order) && <Badge tone="warning" icon={<IconAlert className="size-3" />}>Pendiente de alta</Badge>}</div>
+                    <div className="flex flex-wrap items-center gap-2"><p className="truncate text-base font-semibold text-text-primary">{purchaseOrderSupplierLabel(order.supplier_name)}</p>{hasUncataloguedItems(order) && <Badge tone="warning" icon={<IconAlert className="size-3" />}>Pendiente de alta</Badge>}</div>
                     <p className="mt-1 text-sm text-text-secondary">{description}</p>
                   </div>
                   <div className="flex flex-wrap items-center justify-between gap-3 sm:justify-end">
@@ -163,9 +164,9 @@ export function PurchasingHubView({ roles }: { roles: Role[] }) {
           <EmptyScheduleState kind="week" message={noPendingAtAll ? "Cuando crees un pedido, su fecha objetivo va a aparecer acá." : "No hay pedidos previstos para esta semana."} />
         ) : <>
           <ul className="divide-y divide-border md:hidden">
-            {weekOrders.purchase_orders.map((order) => <li key={order.id} role="button" tabIndex={0} onClick={() => openOrder(order.id)} onKeyDown={(event) => onRowKeyDown(event, order.id)} className="cursor-pointer py-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"><div className="flex flex-wrap items-center gap-2"><p className="font-medium text-text-primary">{order.supplier_name}</p>{hasUncataloguedItems(order) && <Badge tone="warning" icon={<IconAlert className="size-3" />}>Pendiente de alta</Badge>}</div><div className="mt-2 flex items-center justify-between gap-3 text-sm"><span className="text-text-secondary">Objetivo {order.expected_at ? formatExpectedDate(order.expected_at) : "Sin definir"}</span><span className="num font-medium">{formatMoney(order.total)}</span></div><Badge tone={statusTone(order.status)} icon={<IconClock className="size-3" />}>{purchaseOrderStatusLabel(order.status)}</Badge></li>)}
+            {weekOrders.purchase_orders.map((order) => <li key={order.id} role="button" tabIndex={0} onClick={() => openOrder(order.id)} onKeyDown={(event) => onRowKeyDown(event, order.id)} className="cursor-pointer py-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"><div className="flex flex-wrap items-center gap-2"><p className="font-medium text-text-primary">{purchaseOrderSupplierLabel(order.supplier_name)}</p>{hasUncataloguedItems(order) && <Badge tone="warning" icon={<IconAlert className="size-3" />}>Pendiente de alta</Badge>}</div><div className="mt-2 flex items-center justify-between gap-3 text-sm"><span className="text-text-secondary">Objetivo {order.expected_at ? formatExpectedDate(order.expected_at) : "Sin definir"}</span><span className="num font-medium">{formatMoney(order.total)}</span></div><Badge tone={statusTone(order.status)} icon={<IconClock className="size-3" />}>{purchaseOrderStatusLabel(order.status)}</Badge></li>)}
           </ul>
-          <Table className="hidden md:block"><thead><tr><Th>Proveedor</Th><Th>Objetivo</Th><Th className="text-right">Total</Th><Th>Estado</Th></tr></thead><tbody>{weekOrders.purchase_orders.map((order) => <tr key={order.id} role="button" tabIndex={0} onClick={() => openOrder(order.id)} onKeyDown={(event) => onRowKeyDown(event, order.id)} className="cursor-pointer transition-colors hover:bg-surface-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"><Td className="font-medium text-text-primary"><span className="flex flex-wrap items-center gap-2">{order.supplier_name}{hasUncataloguedItems(order) && <Badge tone="warning" icon={<IconAlert className="size-3" />}>Pendiente de alta</Badge>}</span></Td><Td className="text-text-secondary">{order.expected_at ? formatExpectedDate(order.expected_at) : "Sin definir"}</Td><Td className="num text-right font-medium">{formatMoney(order.total)}</Td><Td><Badge tone={statusTone(order.status)} icon={<IconClock className="size-3" />}>{purchaseOrderStatusLabel(order.status)}</Badge></Td></tr>)}</tbody></Table>
+          <Table className="hidden md:block"><thead><tr><Th>Proveedor</Th><Th>Objetivo</Th><Th className="text-right">Total</Th><Th>Estado</Th></tr></thead><tbody>{weekOrders.purchase_orders.map((order) => <tr key={order.id} role="button" tabIndex={0} onClick={() => openOrder(order.id)} onKeyDown={(event) => onRowKeyDown(event, order.id)} className="cursor-pointer transition-colors hover:bg-surface-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"><Td className="font-medium text-text-primary"><span className="flex flex-wrap items-center gap-2">{purchaseOrderSupplierLabel(order.supplier_name)}{hasUncataloguedItems(order) && <Badge tone="warning" icon={<IconAlert className="size-3" />}>Pendiente de alta</Badge>}</span></Td><Td className="text-text-secondary">{order.expected_at ? formatExpectedDate(order.expected_at) : "Sin definir"}</Td><Td className="num text-right font-medium">{formatMoney(order.total)}</Td><Td><Badge tone={statusTone(order.status)} icon={<IconClock className="size-3" />}>{purchaseOrderStatusLabel(order.status)}</Badge></Td></tr>)}</tbody></Table>
         </>}
         <Link href="/purchasing/history?status=PENDING" className="mt-3 inline-block text-sm font-medium text-primary hover:text-primary-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">Ver todos los pedidos pendientes ({pendingCount?.total ?? "…"}) →</Link>
       </section>

@@ -9,11 +9,8 @@ import { ErrorState, LoadingState } from "@/components/ui/states";
 import { IconCheckCircle, IconPlus } from "@/components/ui/icons";
 import { api, ApiError } from "@/lib/api";
 import { MOTION } from "@/lib/motion";
-import {
-  filterIncompleteDataSuggestions,
-  splitReplenishmentSuggestions,
-} from "@/lib/purchasing";
-import { ProductSupplier, ReplenishmentSuggestionsList } from "@/lib/types";
+import { filterProductsByName } from "@/lib/purchasing";
+import { ProductList, ProductSupplier } from "@/lib/types";
 import { useLoad } from "@/lib/useLoad";
 
 type RowState = "pending" | "done" | "error";
@@ -43,10 +40,11 @@ export function AssociateProductPopover({
   );
 
   const fetcher = useCallback(
-    () => api<ReplenishmentSuggestionsList>("/purchase-orders/suggestions"),
+    () =>
+      api<ProductList>("/products?without_preferred_supplier=true&limit=100"),
     [],
   );
-  const { data: suggestions, error, reload } = useLoad(fetcher);
+  const { data: productList, error, reload } = useLoad(fetcher);
 
   function toggle() {
     setOpen((current) => {
@@ -71,12 +69,10 @@ export function AssociateProductPopover({
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, [open]);
 
-  const { incompleteData } = suggestions
-    ? splitReplenishmentSuggestions(suggestions.suggestions)
-    : { incompleteData: [] };
-  const visibleData = search.trim()
-    ? filterIncompleteDataSuggestions(incompleteData, search)
-    : incompleteData;
+  const products = productList?.products ?? [];
+  const visibleProducts = search.trim()
+    ? filterProductsByName(products, search)
+    : products;
 
   async function associateProduct(productId: string, productName: string) {
     setRowState((current) => ({ ...current, [productId]: "pending" }));
@@ -176,44 +172,44 @@ export function AssociateProductPopover({
                 <div className="p-3">
                   <ErrorState error={error} onRetry={reload} />
                 </div>
-              ) : !suggestions ? (
+              ) : !productList ? (
                 <div className="p-3">
                   <LoadingState label="Cargando productos…" />
                 </div>
-              ) : incompleteData.length === 0 ? (
+              ) : products.length === 0 ? (
                 <p className="p-4 text-center text-sm text-text-secondary">
                   Todos los productos tienen proveedor preferido.
                 </p>
-              ) : visibleData.length === 0 ? (
+              ) : visibleProducts.length === 0 ? (
                 <p className="p-4 text-center text-sm text-text-secondary">
                   Ningún producto coincide con “{search.trim()}”.
                 </p>
               ) : (
                 <ul className="divide-y divide-border">
-                  {visibleData.map((suggestion) => {
-                    const state = rowState[suggestion.product_id];
+                  {visibleProducts.map((product) => {
+                    const state = rowState[product.id];
                     return (
                       <li
-                        key={suggestion.product_id}
+                        key={product.id}
                         className="flex items-start gap-3 px-4 py-3"
                       >
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-sm font-medium text-text-primary">
-                            {suggestion.product_name}
+                            {product.name}
                           </p>
                           <p className="truncate text-xs text-text-secondary">
-                            {suggestion.explanation}
+                            {product.sku}
                           </p>
                           {state === "error" && (
                             <p role="alert" className="mt-1 text-xs text-error">
-                              {rowError[suggestion.product_id]}
+                              {rowError[product.id]}
                             </p>
                           )}
                         </div>
                         {state === "done" ? (
                           <span
                             className="flex size-9 shrink-0 items-center justify-center text-(--color-success-strong)"
-                            aria-label={`${suggestion.product_name} asociado`}
+                            aria-label={`${product.name} asociado`}
                             title="Asociado"
                           >
                             <IconCheckCircle className="size-5" />
@@ -221,7 +217,9 @@ export function AssociateProductPopover({
                         ) : (
                           <Button
                             type="button"
-                            variant={state === "error" ? "danger-tint" : "secondary"}
+                            variant={
+                              state === "error" ? "danger-tint" : "secondary"
+                            }
                             size="sm"
                             iconOnly
                             className="shrink-0"
@@ -229,17 +227,12 @@ export function AssociateProductPopover({
                             pendingImmediate
                             aria-label={
                               state === "error"
-                                ? `Reintentar asociar ${suggestion.product_name}`
-                                : `Asociar ${suggestion.product_name}`
+                                ? `Reintentar asociar ${product.name}`
+                                : `Asociar ${product.name}`
                             }
-                            title={
-                              state === "error" ? "Reintentar" : "Asociar"
-                            }
+                            title={state === "error" ? "Reintentar" : "Asociar"}
                             onClick={() =>
-                              associateProduct(
-                                suggestion.product_id,
-                                suggestion.product_name,
-                              )
+                              associateProduct(product.id, product.name)
                             }
                           >
                             {state !== "pending" && (
