@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError } from "./api";
+import { MOTION } from "./motion";
 
 export function shouldPoll(
   visibilityState: DocumentVisibilityState | undefined,
@@ -20,12 +21,23 @@ export function useLoad<T>(
 ) {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [showLoading, setShowLoading] = useState(false);
   const [tick, setTick] = useState(0);
   const silentRefreshRef = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
     const load = (isPoll = false) => {
+      let spinnerTimer: ReturnType<typeof setTimeout> | undefined;
+      if (!isPoll) {
+        setIsLoading(true);
+        setShowLoading(false);
+        spinnerTimer = setTimeout(
+          () => !cancelled && setShowLoading(true),
+          MOTION.spinnerDelay,
+        );
+      }
       fetcher()
         .then((result) => {
           if (!cancelled) setData(result);
@@ -37,6 +49,13 @@ export function useLoad<T>(
               ? e
               : new ApiError(0, "Ocurrió un error inesperado.", "message"),
           );
+        })
+        .finally(() => {
+          if (spinnerTimer) clearTimeout(spinnerTimer);
+          if (!cancelled && !isPoll) {
+            setIsLoading(false);
+            setShowLoading(false);
+          }
         });
     };
 
@@ -72,5 +91,5 @@ export function useLoad<T>(
     setTick((t) => t + 1);
   }, []);
 
-  return { data, error, reload, refresh };
+  return { data, error, isLoading, reload, refresh, showLoading };
 }

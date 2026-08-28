@@ -31,7 +31,7 @@ import {
   paymentMethodTone,
   SALES_DEFAULT_PAGE_SIZE,
 } from "@/lib/sales";
-import { buildSummaryQuery, SalesSummaryByPaymentMethod, todayISO } from "@/lib/salesSummary";
+import { SalesSummaryByPaymentMethod, todayISO } from "@/lib/salesSummary";
 import {
   OperationalSale,
   OperationalSalesList,
@@ -528,15 +528,12 @@ const paymentMethodLabels: Record<string, string> = {
   TRANSFER: "Transferencia",
 };
 
-/** Cards del día, siempre "hoy" — la propia agregación viene del backend. */
+/** Cards del día para Admin: el backend agrega todas las ventas confirmadas
+ * por fecha real de confirmación, independientemente del turno que las originó. */
 function DailySummaryCards() {
-  const today = todayISO();
   const fetcher = useCallback(
-    () =>
-      api<SalesSummaryByPaymentMethod>(
-        `/reports/sales/summary?${buildSummaryQuery({ from: today, to: today })}`,
-      ),
-    [today],
+    () => api<SalesSummaryByPaymentMethod>("/sales/today-summary"),
+    [],
   );
   const { data, error, reload } = useLoad(fetcher, { pollMs: 30_000 });
 

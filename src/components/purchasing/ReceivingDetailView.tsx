@@ -240,7 +240,11 @@ export function ReceivingDetailView({ id }: { id: string }) {
         ← Volver a compras
       </Link>
       <PageHeader
-        title={`Pedido de ${order.supplier_name}`}
+        title={
+          order.supplier_name
+            ? `Pedido de ${order.supplier_name}`
+            : "Pedido sin proveedor"
+        }
         compactMobile
         description={`Creado ${new Intl.DateTimeFormat("es-AR", { dateStyle: "long" }).format(new Date(order.ordered_at))} · Objetivo ${order.expected_at ? new Intl.DateTimeFormat("es-AR", { dateStyle: "long" }).format(new Date(order.expected_at)) : "Sin definir"}`}
         titleAdornment={
@@ -269,7 +273,7 @@ export function ReceivingDetailView({ id }: { id: string }) {
           editable && (
             <AddPurchaseOrderItemForm
               orderId={id}
-              context={`Pedido de ${order.supplier_name} · llegó algo que no estaba en la orden original.`}
+              context={`${order.supplier_name ? `Pedido de ${order.supplier_name}` : "Pedido sin proveedor"} · llegó algo que no estaba en la orden original.`}
               onAdded={reload}
             />
           )

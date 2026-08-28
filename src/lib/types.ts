@@ -298,11 +298,21 @@ export type ProductSupplier = {
   replenishment_frequency_days?: number;
 };
 export type ProductSuppliersList = { suppliers: ProductSupplier[] };
+/**
+ * Forma del nuevo contrato de `GET /purchase-orders/suggestions` (backend
+ * desplegado): una única lista priorizada por backend (menor cobertura
+ * primero, sin ventas al final). Ya no trae `supplier_id` por fila ni filas
+ * "incompletas". Montos y cantidades llegan como string decimal del backend y
+ * el cliente no los recalcula. `coverage_days` es `null` cuando el producto no
+ * registró ventas en la ventana.
+ */
 export type ReplenishmentSuggestion = {
   product_id: string;
   product_name: string;
-  supplier_id?: string;
-  suggested_quantity?: number;
+  sales_last_7_days: string;
+  current_stock: string;
+  coverage_days: string | null;
+  suggested_quantity: string;
   explanation: string;
 };
 export type ReplenishmentSuggestionsList = {
@@ -319,7 +329,7 @@ export type PurchaseOrderPayment = {
 };
 export type PurchaseOrderListItem = {
   id: string;
-  supplier_name: string;
+  supplier_name: string | null;
   ordered_at: string;
   expected_at: string | null;
   total: string;
@@ -350,8 +360,8 @@ export type PurchaseOrderItem = {
 };
 export type PurchaseOrder = {
   id: string;
-  supplier_id: string;
-  supplier_name: string;
+  supplier_id: string | null;
+  supplier_name: string | null;
   ordered_at: string;
   expected_at: string | null;
   total: string;

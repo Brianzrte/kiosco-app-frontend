@@ -93,6 +93,7 @@ El pedido sin proveedor y la lista priorizada con o sin proveedor quedan bloquea
 - Respuestas de pedido (creación, detalle, listado/historial): falta que `supplier_id` y `supplier_name` sean nullable.
 - `GET /purchase-orders/suggestions`: faltan la prioridad calculada para una ventana fija de 7 días, sus métricas visibles y un parámetro que acote por proveedor considerando cualquier asociación.
 - `GET /reports/purchases/by-supplier`: falta que documente cómo trata los pedidos sin proveedor.
+- Fuente de datos de productos sin proveedor preferido asociado: falta una forma de listarlos (filtro sobre `GET /products`, campo de estado de asociación por producto, o endpoint dedicado) que no dependa de `GET /purchase-orders/suggestions` — cuyo nuevo contrato eliminó esa fuente — ni obligue a un N+1 sobre `GET /products/{id}/suppliers`. La herramienta `AssociateProductPopover.tsx` no puede recablearse sin ella (punto 5 de `backend-request.md`).
 
 La ventana, orden, cantidad sugerida, ventas y cobertura son autoridad backend; el frontend no deriva ninguno de esos valores a partir de respuestas de ventas o stock separadas.
 
@@ -112,6 +113,7 @@ Ver `backend-request.md` para el contrato mínimo solicitado, el criterio de des
 - [Ambigüedad de frecuencia de reposición para proveedor no preferido] → se documenta explícitamente como pregunta de negocio para backend; el frontend no la resuelve ni la infiere.
 - [Reporte por proveedor sin criterio para pedidos sin proveedor] → se documenta como punto abierto en `backend-request.md`; hasta su resolución, el reporte no se modifica.
 - [Coexistencia con `add-frontend-purchasing-supplier-item-association`] → ambos changes modifican el mismo requirement sobre aspectos distintos; este documento deja explícito que no reescribe los escenarios de warning de asociación ya agregados por ese change.
+- [`AssociateProductPopover.tsx` pierde su fuente de candidatos] → el nuevo contrato de `GET /purchase-orders/suggestions` eliminó las filas "sin proveedor preferido" que la herramienta consumía. El usuario decidió recablearla (no retirarla), pero no existe hoy una fuente de datos de productos sin proveedor preferido; se registra como dependencia de backend (punto 5 de `backend-request.md`). Reconstruir esa clasificación en el cliente o resolverla con un N+1 sobre `GET /products/{id}/suppliers` queda descartado por las reglas de este design. El recableo queda bloqueado hasta que backend despliegue esa fuente.
 
 ## Migration Plan
 

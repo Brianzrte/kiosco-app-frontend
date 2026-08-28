@@ -11,8 +11,9 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { StatCard } from "@/components/ui/StatCard";
 import { Table, Td, Th } from "@/components/ui/Table";
 import { AdminToolbar } from "@/components/ui/Workspace";
-import { AdminListSkeleton, EmptyState, ErrorState } from "@/components/ui/states";
+import { AdminListSkeleton, EmptyState, ErrorState, ListSkeleton } from "@/components/ui/states";
 import { IconSearch } from "@/components/ui/icons";
+import { Spinner } from "@/components/ui/Spinner";
 import { api } from "@/lib/api";
 import { useLoad } from "@/lib/useLoad";
 import { formatMoney } from "@/lib/money";
@@ -63,7 +64,7 @@ export function ProductsView() {
     },
     [activeFilter, categoryFilter, page, pageSize, search],
   );
-  const { data, error, reload } = useLoad(fetcher);
+  const { data, error, isLoading, reload, showLoading } = useLoad(fetcher);
   const productPage = data?.[0] ?? null;
   const products = productPage?.products ?? null;
   const categories = useMemo(() => data?.[1] ?? [], [data]);
@@ -137,7 +138,7 @@ export function ProductsView() {
       <AdminToolbar>
         <div className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2 gap-y-2 md:flex md:flex-wrap md:items-end md:gap-3">
           <CollapsibleSearch mobileGridLayout open={searchOpen} onOpenChange={(next) => { setSearchOpen(next); if (next) setFiltersOpen(false); }} label="Buscar producto">
-            <Input icon={<IconSearch />} placeholder="Buscar por nombre, SKU o código de barras" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} className="w-full sm:min-w-64 sm:flex-1" inputMode="search" />
+            <Input icon={<IconSearch />} endAdornment={showLoading ? <Spinner className="text-primary" /> : undefined} placeholder="Buscar por nombre, SKU o código de barras" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} className="w-full sm:min-w-64 sm:flex-1" inputMode="search" aria-busy={isLoading || undefined} />
           </CollapsibleSearch>
           <CollapsibleFilters mobileGridLayout open={filtersOpen} onOpenChange={(next) => { setFiltersOpen(next); if (next) setSearchOpen(false); }} className="justify-self-end" activeFilterCount={Number(Boolean(categoryFilter)) + Number(Boolean(activeFilter))}>
             <Select value={categoryFilter} onChange={(e) => { setCategoryFilter(e.target.value); setPage(1); }} className="w-full sm:w-48" aria-label="Filtrar por categoría">
@@ -157,6 +158,8 @@ export function ProductsView() {
         <ErrorState error={error} onRetry={reload} />
       ) : products === null ? (
         <AdminListSkeleton />
+      ) : showLoading ? (
+        <ListSkeleton rows={Math.min(products.length, 6)} />
       ) : products.length === 0 ? (
         <EmptyState
           message={

@@ -15,6 +15,7 @@ import { computePageSize, computeTotalPages } from "@/lib/pagination";
 import {
   buildPurchaseOrdersQuery,
   purchaseOrderStatusLabel,
+  purchaseOrderSupplierLabel,
 } from "@/lib/purchasing";
 import { PurchaseOrderStatus, PurchaseOrdersList, Supplier } from "@/lib/types";
 import { useLoad } from "@/lib/useLoad";
@@ -196,7 +197,7 @@ export function PurchaseOrdersHistoryView() {
                 className="rounded-app border border-border bg-surface p-4 transition-colors hover:bg-surface-hover focus-visible:bg-surface-hover"
               >
                 <div className="flex items-start justify-between gap-3">
-                  <p className="min-w-0 truncate font-medium">{order.supplier_name}</p>
+                  <p className="min-w-0 truncate font-medium">{purchaseOrderSupplierLabel(order.supplier_name)}</p>
                   <Badge tone={statusTone(order.status)}>{purchaseOrderStatusLabel(order.status)}</Badge>
                 </div>
                 <dl className="mt-3 grid grid-cols-2 gap-3 text-sm">
@@ -233,7 +234,7 @@ export function PurchaseOrdersHistoryView() {
                   onKeyDown={(event) => onRowKeyDown(event, order.id)}
                   className="cursor-pointer transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] hover:bg-surface-hover focus-visible:bg-surface-hover"
                 >
-                  <Td className="font-medium">{order.supplier_name}</Td>
+                  <Td className="font-medium">{purchaseOrderSupplierLabel(order.supplier_name)}</Td>
                   <Td>
                     <Badge tone={statusTone(order.status)}>
                       {purchaseOrderStatusLabel(order.status)}

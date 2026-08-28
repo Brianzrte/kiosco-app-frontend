@@ -5,7 +5,6 @@ import {
   PurchaseOrder,
   PurchaseOrderItem,
   PurchaseOrderStatus,
-  ReplenishmentSuggestion,
   Supplier,
 } from "./types";
 import { BUSINESS_TIME_ZONE, todayISO } from "./salesSummary";
@@ -75,6 +74,17 @@ export function supplierLabel(supplier: Supplier): string {
   return supplier.active ? supplier.name : `${supplier.name} (inactivo)`;
 }
 
+/** Display shaping for a purchase order's supplier name. The backend returns
+ * `supplier_name` as `null` for an order created without a supplier; every
+ * surface that shows the supplier renders the fixed "Sin proveedor" label in
+ * that case instead of a blank or `undefined` value (design.md, decision 2). */
+export function purchaseOrderSupplierLabel(
+  supplierName: string | null | undefined,
+): string {
+  const trimmed = supplierName?.trim();
+  return trimmed ? trimmed : "Sin proveedor";
+}
+
 /** The backend always sends purchase-order item quantities as a fixed
  * 3-decimal string (`StringFixed(3)`, e.g. "8.000") so it can carry
  * fractional quantities for weighable items later — a non-goal of this
@@ -91,10 +101,7 @@ export function formatQuantity(quantity: string): string {
 }
 
 export type PurchaseOrderSchedule =
-  | "today"
-  | "this_week"
-  | "overdue"
-  | "no_expected_date";
+  "today" | "this_week" | "overdue" | "no_expected_date";
 
 export type PurchaseOrderScheduleRegion = "today" | "week";
 
@@ -158,7 +165,9 @@ export function classifyPurchaseOrderSchedule(
   const expectedDay = calendarDayInBusinessTimeZone(order.expected_at);
   if (expectedDay < today) return "overdue";
   if (expectedDay === today) return "today";
-  return expectedDay <= addCalendarDays(today, 6) ? "this_week" : "no_expected_date";
+  return expectedDay <= addCalendarDays(today, 6)
+    ? "this_week"
+    : "no_expected_date";
 }
 
 export function quantityUnit(
@@ -169,45 +178,56 @@ export function quantityUnit(
 
 export function quantityThousandths(value: string): number {
   const [whole, fraction = ""] = value.split(".");
-  return parseInt(whole, 10) * 1000 + parseInt((fraction + "000").slice(0, 3), 10);
+  return (
+    parseInt(whole, 10) * 1000 + parseInt((fraction + "000").slice(0, 3), 10)
+  );
 }
 
 export function isValidPurchaseQuantity(value: string): boolean {
-  return /^(?:0|[1-9]\d*)(?:\.\d{1,3})?$/.test(value) &&
-    quantityThousandths(value) > 0;
+  return (
+    /^(?:0|[1-9]\d*)(?:\.\d{1,3})?$/.test(value) &&
+    quantityThousandths(value) > 0
+  );
 }
 
 function isValidNonNegativeQuantity(value: string): boolean {
   return /^(?:0|[1-9]\d*)(?:\.\d{1,3})?$/.test(value);
 }
 
-export function splitReplenishmentSuggestions(
-  suggestions: ReplenishmentSuggestion[],
-): {
-  lowStock: ReplenishmentSuggestion[];
-  incompleteData: ReplenishmentSuggestion[];
-} {
-  const lowStock = suggestions.filter(
-    (suggestion) =>
-      typeof suggestion.suggested_quantity === "number" &&
-      suggestion.suggested_quantity > 0,
-  );
-  const incompleteData = suggestions.filter(
-    (suggestion) =>
-      suggestion.suggested_quantity === undefined ||
-      suggestion.suggested_quantity === null,
-  );
-  return { lowStock, incompleteData };
+/** Query for `GET /purchase-orders/suggestions`. Backend accepts an optional
+ * `supplier_id`: present it to scope the priority list to any active
+ * association (preferred or not) of that supplier; omit it for the full list.
+ * Order, metrics and suggested quantity are backend authority — the client
+ * never derives them (design.md, decision 6). */
+export function buildReplenishmentSuggestionsQuery(
+  supplierId?: string,
+): string {
+  const params = new URLSearchParams();
+  if (supplierId) params.set("supplier_id", supplierId);
+  return params.toString();
 }
 
-export function filterIncompleteDataSuggestions(
-  suggestions: ReplenishmentSuggestion[],
+/** Backend sends `suggested_quantity` as a fixed-decimal string (e.g.
+ * "8.000"). This trims trailing zeros so it prefills a quantity input as a
+ * person expects ("8", "8.5") while staying a dot-decimal value that
+ * `isValidPurchaseQuantity` accepts. It never rounds or recomputes the
+ * quantity — only drops trailing zeros. */
+export function normalizeSuggestedQuantity(quantity: string): string {
+  if (!quantity.includes(".")) return quantity;
+  const trimmed = quantity.replace(/0+$/, "").replace(/\.$/, "");
+  return trimmed === "" ? "0" : trimmed;
+}
+
+/** Case-insensitive partial match of products by name, for the
+ * "asociar producto" search box. */
+export function filterProductsByName(
+  products: Product[],
   term: string,
-): ReplenishmentSuggestion[] {
+): Product[] {
   const normalized = term.trim().toLowerCase();
-  if (!normalized) return suggestions;
-  return suggestions.filter((suggestion) =>
-    suggestion.product_name.toLowerCase().includes(normalized),
+  if (!normalized) return products;
+  return products.filter((product) =>
+    product.name.toLowerCase().includes(normalized),
   );
 }
 
@@ -410,7 +430,7 @@ export function buildReceptionPayload(
     const receivedQuantity =
       resolution.action === "received_partial"
         ? resolution.receivedQuantity
-      : "0";
+        : "0";
     return {
       item_id: item.id,
       received_quantity: receivedQuantity,
@@ -462,7 +482,8 @@ export function isValidReceivedQuantity(
 ): boolean {
   return (
     isValidNonNegativeQuantity(receivedQuantity) &&
-    quantityThousandths(receivedQuantity) <= quantityThousandths(requestedQuantity)
+    quantityThousandths(receivedQuantity) <=
+      quantityThousandths(requestedQuantity)
   );
 }
 

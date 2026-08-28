@@ -14,6 +14,7 @@ import { Table, Td, Th } from "@/components/ui/Table";
 import { useToast } from "@/components/ui/Toast";
 import { AdminListSkeleton, EmptyState, ErrorState, ListSkeleton } from "@/components/ui/states";
 import { IconSearch } from "@/components/ui/icons";
+import { Spinner } from "@/components/ui/Spinner";
 import { AdminToolbar } from "@/components/ui/Workspace";
 import { api, ApiError } from "@/lib/api";
 import { useLoad } from "@/lib/useLoad";
@@ -99,7 +100,7 @@ export function InventoryView({ canPlanStock }: { canPlanStock: boolean }) {
       ),
     [term, categoryId, lowStockOnly, page, pageSize],
   );
-  const { data, error, reload } = useLoad(fetcher, { pollMs: 30_000 });
+  const { data, error, isLoading, reload, showLoading } = useLoad(fetcher, { pollMs: 30_000 });
   const rows = data?.items ?? null;
   const total = data?.total ?? 0;
 
@@ -255,11 +256,13 @@ export function InventoryView({ canPlanStock }: { canPlanStock: boolean }) {
         >
           <Input
             icon={<IconSearch />}
+            endAdornment={showLoading ? <Spinner className="text-primary" /> : undefined}
             placeholder="Buscar por nombre, SKU o código de barras"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="w-full max-w-xl flex-1"
             aria-label="Buscar producto"
+            aria-busy={isLoading || undefined}
           />
         </CollapsibleSearch>
         <CollapsibleFilters
@@ -325,6 +328,8 @@ export function InventoryView({ canPlanStock }: { canPlanStock: boolean }) {
         <ErrorState error={error} onRetry={reload} />
       ) : rows === null ? (
         <AdminListSkeleton />
+      ) : showLoading ? (
+        <ListSkeleton rows={Math.min(rows.length, 6)} />
       ) : rows.length === 0 ? (
         <EmptyState
           message={

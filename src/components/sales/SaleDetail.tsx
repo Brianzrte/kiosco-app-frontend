@@ -284,7 +284,7 @@ export function SaleDetail({ id, roles }: { id: string; roles: Role[] }) {
             </Card>
           </section>
 
-          <Card className="mt-auto flex flex-col gap-2 border-primary bg-primary px-4 py-3 text-text-inverse">
+          <Card variant="primary" className="mt-auto flex flex-col gap-2 px-4 py-3">
             <div className="flex items-center justify-between">
               <span className="text-sm font-medium">Total</span>
               <span className="num text-xl font-semibold">

@@ -4,6 +4,8 @@ import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 import { Input } from "@/components/ui/Input";
 import { IconAlert, IconSearch, IconTextLines } from "@/components/ui/icons";
+import { Spinner } from "@/components/ui/Spinner";
+import { ListSkeleton } from "@/components/ui/states";
 import { useToast } from "@/components/ui/Toast";
 import { ApiError, api } from "@/lib/api";
 import {
@@ -58,7 +60,7 @@ export function AddPurchaseOrderItemForm({
   const [pending, setPending] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
   const fetcher = useCallback(() => loadProducts(search), [search]);
-  const { data: products } = useLoad(fetcher);
+  const { data: products, isLoading, showLoading } = useLoad(fetcher);
   const visibleProducts = (products ?? []).filter((product) =>
     product.name
       .toLocaleLowerCase("es-AR")
@@ -192,8 +194,10 @@ export function AddPurchaseOrderItemForm({
                   label="Buscar producto"
                   placeholder="Buscá por nombre o código de barras…"
                   icon={<IconSearch className="size-4" />}
+                  endAdornment={showLoading ? <Spinner className="text-primary" /> : undefined}
                   value={search}
                   error={fieldErrors.product}
+                  aria-busy={isLoading || undefined}
                   onChange={(e) => {
                     setSearch(e.target.value);
                     setProductId("");
@@ -222,7 +226,9 @@ export function AddPurchaseOrderItemForm({
                 />
                 {search.trim() &&
                   !productId &&
-                  (visibleProducts.length > 0 ? (
+                  (showLoading ? (
+                    <ListSkeleton rows={3} />
+                  ) : visibleProducts.length > 0 ? (
                     <ul
                       role="listbox"
                       aria-label="Resultados de productos"
