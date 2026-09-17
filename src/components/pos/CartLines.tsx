@@ -50,12 +50,12 @@ export function CartLines({
   }, [flash]);
 
   return (
-    <Card className="p-0">
+    <Card padding="compact">
       {/* Line order stays stable — no reorder animation, per
           pos-patterns.md ("El carrito no usa AutoAnimate ni una layout
           animation para reordenar"). Add/increment is signaled by `.flash`
           alone; removal has no layout animation, it just disappears. */}
-      <ul className="max-h-[28rem] overflow-y-auto">
+      <ul className="max-h-[29rem] overflow-y-auto">
         {cart.map((line) => (
           <CartLineRow
             key={line.product.id}
@@ -96,6 +96,7 @@ function CartLineRow({
   const actualPriceInputRef = useRef<HTMLInputElement>(null);
   const actualPriceToggleRef = useRef<HTMLButtonElement>(null);
   const actualPriceEditorId = useId();
+  const weightErrorId = useId();
   // "Precio real" is a plain controlled field committed to the cart only
   // when it parses as money (design.md, Decisión 6) — typing an
   // in-progress/invalid value shows its own error below the field without
@@ -177,8 +178,10 @@ function CartLineRow({
             line.product.unit_type === "pesable" ? "min-w-0" : "min-w-0 flex-1 basis-40"
           }
         >
-          <p className="truncate font-medium">{line.product.name}</p>
-          <p className="num text-sm text-text-secondary">
+          <p className="truncate text-(--text-operational-body) font-medium xl:text-xs">
+            {line.product.name}
+          </p>
+          <p className="num text-(--text-operational-body) text-text-secondary xl:text-xs">
             {line.product.unit_type === "pesable"
               ? `${formatMoney(line.product.price_per_kg!)} /kg`
               : `${formatMoney(line.product.price)} c/u`}
@@ -187,13 +190,15 @@ function CartLineRow({
         {line.product.unit_type === "pesable" ? (
           <Input
             label="Peso (kg)"
+            labelClassName="xl:pt-3 xl:text-xs"
             inline
             data-weight-input={line.product.id}
             value={line.weight ?? ""}
             onChange={(event) => onWeightChange(event.target.value)}
             inputMode="decimal"
             className="col-span-2 row-start-2 w-36 lg:col-span-1 lg:col-start-2 lg:row-start-1"
-            error={line.weightError ?? undefined}
+            aria-invalid={line.weightError ? true : undefined}
+            aria-describedby={line.weightError ? weightErrorId : undefined}
           />
         ) : (
           <div className="flex items-center rounded-app border border-border bg-surface">
@@ -210,7 +215,7 @@ function CartLineRow({
             >
               <IconMinus className="size-3.5" />
             </Button>
-            <span className="num flex h-11 w-11 items-center justify-center border-x border-border text-sm font-semibold md:h-9 md:w-9">
+            <span className="num flex h-11 w-11 items-center justify-center border-x border-border text-(--text-operational-body) font-semibold md:h-9 md:w-9 xl:text-xs">
               {line.quantity}
             </span>
             <Button
@@ -228,7 +233,7 @@ function CartLineRow({
           </div>
         )}
         {line.product.unit_type !== "pesable" && (
-          <p className="num w-24 justify-self-end text-right text-base font-semibold">
+          <p className="num w-24 justify-self-end text-right text-(--text-operational-body) font-semibold xl:text-xs">
             {hasValidSubtotal
               ? formatMoney(effectiveLinePrice(calculated, line.actualPrice))
               : "—"}
@@ -288,7 +293,7 @@ function CartLineRow({
                 )}
               </AnimatePresence>
             </div>
-            <p className="num whitespace-nowrap text-base font-semibold">
+            <p className="num whitespace-nowrap text-(--text-operational-body) font-semibold xl:text-xs">
               {hasValidSubtotal
                 ? formatMoney(effectiveLinePrice(calculated, line.actualPrice))
                 : "—"}
@@ -320,6 +325,15 @@ function CartLineRow({
           </Button>
         )}
       </div>
+      {line.product.unit_type === "pesable" && line.weightError && (
+        <p
+          id={weightErrorId}
+          role="alert"
+          className="px-3 pb-2 text-xs text-error lg:px-4"
+        >
+          {line.weightError}
+        </p>
+      )}
     </li>
   );
 }

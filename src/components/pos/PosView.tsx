@@ -837,7 +837,7 @@ export function PosView() {
         className={`min-w-0 ${cart.length > 0 ? "pb-28 xl:pb-0" : ""}`}
       >
         <section aria-label="Escaneo y búsqueda de productos">
-          <Card className="p-4 sm:p-5">
+          <Card className="p-4 pb-0 sm:p-5 sm:pb-0">
             <ScanOmnibox
               barcode={barcode}
               onBarcodeChange={setBarcode}
