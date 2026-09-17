@@ -39,7 +39,7 @@ governing its overlay behavior and keyboard interaction.
 ## MODIFIED Requirements
 
 ### Requirement: Entry status region shows one prioritized message without reflow
-The area beneath the scan and search inputs SHALL reserve a fixed height sized for exactly one line of message text, even when it has no text, so showing or clearing a message does not change the layout position of the cart or other POS regions. That reserved height SHALL be no larger than what a single line of the entry status message actually needs; it SHALL NOT reserve extra vertical space beyond one line's height and its message padding. It SHALL show at most one message at a time, chosen by this priority from highest to lowest: an unknown-barcode error, an inactive-product error, a stock-limit message, a search-catalog loading error, then a search-status message (searching, or no match). A lower-priority message SHALL NOT be shown while a higher-priority one is active.
+The area beneath the scan and search inputs SHALL reserve a fixed height of `2rem`, even when it has no text, so showing or clearing a one-line message does not change the layout position of the cart or other POS regions. One-line informational and error messages SHALL use that same outer height. It SHALL show at most one message at a time, chosen by this priority from highest to lowest: an unknown-barcode error, an inactive-product error, a stock-limit message, a search-catalog loading error, then a search-status message (searching, or no match). A lower-priority message SHALL NOT be shown while a higher-priority one is active.
 
 #### Scenario: Unknown barcode outranks a stale search message
 - **WHEN** an unknown-barcode error and a search-status message are both pending at once
@@ -58,7 +58,7 @@ The area beneath the scan and search inputs SHALL reserve a fixed height sized f
 - **THEN** the reserved height beneath the entry fields is no taller than what one line of message text needs, not the larger fixed height used before this requirement changed
 
 ### Requirement: Cart list scrolls within its own container
-When the cart's line list grows taller than the space available to it, the list SHALL scroll within its own container instead of pushing the rest of the screen down. Adding or incrementing a line SHALL bring that line into view within the cart's own scroll container. The container's fixed maximum height SHALL be sized so that, in a real browser window at 1366×768 (not only the theoretical CSS viewport height) with a mix of unit-based and weighable lines, the internal scroll reliably activates instead of the page scrolling as a whole before the cart's own limit is reached.
+When the cart's line list grows taller than the space available to it, the list SHALL scroll within its own container instead of pushing the rest of the screen down. Adding or incrementing a line SHALL bring that line into view within the cart's own scroll container. The container's fixed maximum height SHALL be `29rem`, calibrated in a real browser window at 1366×768 with a mix of unit-based and weighable lines.
 
 #### Scenario: A long cart scrolls internally
 - **WHEN** the cart has more lines than fit in the available height
@@ -73,7 +73,7 @@ When the cart's line list grows taller than the space available to it, the list 
 - **THEN** the cart's own container scrolls internally before the surrounding page needs to scroll
 
 ### Requirement: Cart summary shows lines and real quantity sold
-Each cart line's product name and the cart-level summary text SHALL render at a font size drawn from a shared, reusable typography token rather than a size hardcoded per component, and that size SHALL match the font size used elsewhere in the operational interface (the navigation sidebar's item labels) instead of the browser's default body text size. This requirement does not change the amount, unit-count, or weight information a line or the summary already shows — only the font size used to render it.
+The cart-level summary text SHALL render at a font size drawn from a shared, reusable typography token rather than a size hardcoded per component. At the `xl` breakpoint and above, each cart line's product name, unit price, quantity, and subtotal SHALL render at `text-xs` for the calibrated 1366×768 POS layout; below `xl`, those line fields SHALL use the shared operational typography token. This requirement does not change the amount, unit-count, or weight information a line or the summary already shows — only the font size used to render it.
 
 #### Scenario: Multiple units of one product show the real unit count
 - **WHEN** the cashier adds the same unit-based product more than once
@@ -83,10 +83,17 @@ Each cart line's product name and the cart-level summary text SHALL render at a 
 - **WHEN** the cart contains a `pesable` line with a weight entered
 - **THEN** the summary includes the total weight in kilograms for weighed lines, shown separately from the unit count
 
-#### Scenario: Cart line text matches the sidebar's scale
-- **WHEN** a cart line is rendered
-- **THEN** its product-name text uses the shared typography token, and that size visually matches the font size used by the navigation sidebar's item labels, instead of a larger, unstyled default
+#### Scenario: Cart line text is compact on the calibrated desktop layout
+- **WHEN** a cart line is rendered at the `xl` breakpoint or wider
+- **THEN** its product name, unit price, quantity, and subtotal use `text-xs`, while the cart-level summary continues to use the shared typography token
 
 #### Scenario: The empty-cart message is unaffected
 - **WHEN** the cart is empty and its empty-state message is shown
 - **THEN** that message keeps its existing font size, unchanged by the token introduced for cart lines
+
+### MODIFIED Requirement: Cart editing
+The cart SHALL allow changing a line's quantity (for `unitario` products) or weight (for `pesable` products, in kilograms with up to 3 decimals) and removing a line before confirmation. Each line's effective price SHALL be its edited real price when one was entered, or its calculated price otherwise (`unit_price × quantity` for `unitario`; `peso × price_per_kg` rounded to 2 decimals for `pesable`). The running total SHALL be the decimal-safe sum of every line's effective price (never floating point on price strings) and SHALL be displayed at all times. Each `pesable` line SHALL carry its own weight-validation error independently of every other line. A weighable line with no weight entered, or an invalid weight, SHALL show no valid subtotal and SHALL be excluded from the running total while invalid. Its validation error SHALL be shown immediately below its owning cart line, with an accessible association to the weight field, rather than in the scan-error region.
+
+#### Scenario: Invalid weight feedback stays with its cart line
+- **WHEN** a cashier enters an invalid weight for a weighable product
+- **THEN** its validation message appears below that product's cart line and remains associated with its weight input

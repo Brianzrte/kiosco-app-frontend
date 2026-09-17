@@ -356,3 +356,18 @@ dato de backend involucrado.
   una convención de nombres que surja en paralelo en
   `refactor-erp-pos-visual-system`; el valor y el propósito del token no
   cambian.
+
+## Calibración visual final autorizada
+
+La validación manual del usuario a 1366×768 reemplaza los valores iniciales
+de este documento cuando difieren: el carrito usa un máximo fijo de `29rem`;
+la card del carrito usa padding compacto de `p-2`; la card de escaneo y
+búsqueda no tiene padding inferior; y la región de estado reserva `2rem`,
+igualando también la altura exterior de sus mensajes de una línea. En `xl` y
+superiores, los datos de cada línea del carrito (nombre, precio unitario,
+cantidad y subtotal) usan `text-xs`; por debajo de `xl` conservan el token
+operativo de 14px. Los valores de los inputs de búsqueda permanecen en 16px,
+pero sus placeholders usan `text-xs` en `xl` y superiores. El error de peso
+se muestra bajo su línea pesable, asociado accesiblemente al input, para no
+comprimir sus controles. Esta calibración supersede las Decisiones 3, 5, 7 y
+8 en los puntos específicos descritos.
