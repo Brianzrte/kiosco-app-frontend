@@ -58,7 +58,7 @@ export function ScanOmnibox({
 }) {
   return (
     <div className="flex flex-col gap-4">
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+      <div className="relative grid gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <form onSubmit={onScanSubmit}>
           <label htmlFor="scan" className="mb-1.5 block text-sm font-medium">
             Escaneá o ingresá un código de barras
@@ -73,18 +73,18 @@ export function ScanOmnibox({
               autoFocus
               autoComplete="off"
               placeholder="Código de barras"
-              className="data h-12 w-full rounded-app border-2 border-border bg-surface pl-12 pr-4 text-base shadow-soft placeholder:font-sans placeholder:text-text-disabled hover:border-border-hover focus:border-primary"
+              className="data h-12 w-full rounded-app border-2 border-border bg-surface pl-12 pr-4 text-base shadow-soft placeholder:font-sans placeholder:text-text-disabled xl:placeholder:text-xs hover:border-border-hover focus:border-primary"
             />
           </div>
         </form>
 
-        <div className="relative">
+        <div>
           <form onSubmit={onSearchSubmit}>
             <label
               htmlFor="pos-search"
               className="mb-1.5 block text-sm font-medium"
             >
-              ¿Sin código? Buscá el producto por nombre{" "}
+              Buscá por nombre{" "}
               <span className="text-xs font-normal text-text-muted">(F3)</span>
             </label>
             <div className="relative">
@@ -106,62 +106,61 @@ export function ScanOmnibox({
                     ? `pos-search-result-${searchResults[activeResultIndex].product.id}`
                     : undefined
                 }
-                className="h-11 w-full rounded-app border border-border bg-surface pl-9 pr-4 shadow-soft placeholder:text-text-disabled hover:border-border-hover focus:border-primary"
+                className="h-11 w-full rounded-app border border-border bg-surface pl-9 pr-4 text-base shadow-soft placeholder:text-text-disabled xl:placeholder:text-xs hover:border-border-hover focus:border-primary"
               />
             </div>
           </form>
 
-          {/* The result layer is anchored to its search field. Keeping it out
-              of normal flow avoids moving the cart or the rest of the POS
-              while a cashier searches (design.md, Decisión 16). */}
-          {searchTerm.trim() &&
-            !searchDismissed &&
-            searchResults.length > 0 && (
-              <ul
-                id="pos-search-results"
-                className="absolute inset-x-0 top-full z-30 mt-2 max-h-72 overflow-y-auto rounded-app border border-border bg-surface shadow-soft"
-              >
-                {searchResults.map(({ product, unavailable }, index) => (
-                  <li
-                    key={product.id}
-                    id={`pos-search-result-${product.id}`}
-                    role="option"
-                    aria-disabled={unavailable || undefined}
-                    aria-selected={!unavailable && index === activeResultIndex}
-                    className="border-b border-border last:border-b-0"
-                  >
-                    {unavailable ? (
-                      <div className="flex items-center justify-between gap-4 px-4 py-3 text-text-secondary">
-                        <span className="min-w-0">
-                          <span className="block truncate text-sm font-medium">
-                            {product.name}
-                          </span>
-                          <span className="data block text-xs">
-                            {product.sku}
-                          </span>
+        </div>
+        {/* The result layer is anchored to the shared entry grid. Keeping it
+            out of normal flow avoids moving the cart or the rest of the POS
+            while a cashier searches. */}
+        {searchTerm.trim() &&
+          !searchDismissed &&
+          searchResults.length > 0 && (
+            <ul
+              id="pos-search-results"
+              className="absolute inset-x-0 top-full z-30 mt-2 max-h-72 overflow-y-auto rounded-app border border-border bg-surface shadow-soft"
+            >
+              {searchResults.map(({ product, unavailable }, index) => (
+                <li
+                  key={product.id}
+                  id={`pos-search-result-${product.id}`}
+                  role="option"
+                  aria-disabled={unavailable || undefined}
+                  aria-selected={!unavailable && index === activeResultIndex}
+                  className="border-b border-border last:border-b-0"
+                >
+                  {unavailable ? (
+                    <div className="flex items-center justify-between gap-4 px-4 py-3 text-text-secondary">
+                      <span className="min-w-0">
+                        <span className="block truncate text-sm font-medium">
+                          {product.name}
                         </span>
-                        <span className="flex shrink-0 items-center gap-1.5">
-                          <Badge tone="warning">Sin stock</Badge>
-                          <span className="num shrink-0 whitespace-nowrap text-sm font-semibold">
-                            {formatMoney(
-                              product.unit_type === "pesable"
-                                ? (product.price_per_kg ?? "0.00")
-                                : product.price,
-                            )}
-                            {product.unit_type === "pesable" && "/kg"}
-                          </span>
+                        <span className="data block text-xs">{product.sku}</span>
+                      </span>
+                      <span className="flex shrink-0 items-center gap-1.5">
+                        <Badge tone="warning">Sin stock</Badge>
+                        <span className="num shrink-0 whitespace-nowrap text-sm font-semibold">
+                          {formatMoney(
+                            product.unit_type === "pesable"
+                              ? (product.price_per_kg ?? "0.00")
+                              : product.price,
+                          )}
+                          {product.unit_type === "pesable" && "/kg"}
                         </span>
-                      </div>
-                    ) : (
-                      <button
-                        type="button"
-                        onMouseDown={(e) => e.preventDefault()}
-                        onMouseEnter={() => onHoverResult(index)}
-                        onClick={() => onPickResult(product)}
-                        className={`flex w-full items-center justify-between gap-4 px-4 py-3 text-left transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] hover:bg-surface-hover focus-visible:bg-surface-hover ${
-                          index === activeResultIndex ? "bg-surface-hover" : ""
-                        }`}
-                      >
+                      </span>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onMouseEnter={() => onHoverResult(index)}
+                      onClick={() => onPickResult(product)}
+                      className={`flex w-full items-center justify-between gap-4 px-4 py-3 text-left transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] hover:bg-surface-hover focus-visible:bg-surface-hover ${
+                        index === activeResultIndex ? "bg-surface-hover" : ""
+                      }`}
+                    >
                       <span className="min-w-0">
                         <span className="block truncate text-sm font-medium">
                           {product.name}
@@ -178,23 +177,22 @@ export function ScanOmnibox({
                         )}
                         {product.unit_type === "pesable" && "/kg"}
                       </span>
-                      </button>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            )}
-        </div>
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
       </div>
 
-      <div className="min-h-12">
+      <div className="min-h-8">
         {entryStatusMessage && (
           <div
             role={entryStatusIsError ? "alert" : "status"}
             className={
               entryStatusIsError
-                ? "min-h-12 rounded-app border border-error/40 bg-error/10 px-4 py-3 text-sm font-medium text-error"
-                : "min-h-12 px-1 text-sm text-text-secondary"
+                ? "min-h-8 rounded-app border border-error/40 bg-error/10 px-4 py-1 text-sm font-medium text-error"
+                : "min-h-8 px-1 text-sm text-text-secondary"
             }
           >
             {entryStatusMessage}

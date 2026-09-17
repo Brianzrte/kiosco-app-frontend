@@ -144,6 +144,10 @@
   --layout-workspace: 80rem;
   --text-workspace-title: 1.5rem;
   --text-workspace-kpi: 1.875rem;
+  /* Limited to cart lines and POS search inputs in
+     fix-pos-search-cart-visual-polish. refactor-erp-pos-visual-system may
+     reconcile or replace this partial operational scale later. */
+  --text-operational-body: 0.875rem;
 
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;

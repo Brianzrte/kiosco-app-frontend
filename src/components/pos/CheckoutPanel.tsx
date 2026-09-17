@@ -155,7 +155,9 @@ export function CheckoutPanel({
         >
           {formatMoney(fromCents(totalCents))}
         </p>
-        <p className="text-sm text-text-secondary">{summaryText(summary)}</p>
+        <p className="text-(--text-operational-body) text-text-secondary">
+          {summaryText(summary)}
+        </p>
       </div>
 
       <fieldset className="mb-6">

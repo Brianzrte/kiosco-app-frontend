@@ -13,6 +13,7 @@ export const Input = forwardRef<
   HTMLInputElement,
   InputHTMLAttributes<HTMLInputElement> & {
     label?: string;
+    labelClassName?: string;
     error?: string;
     compact?: boolean;
     inline?: boolean;
@@ -24,6 +25,7 @@ export const Input = forwardRef<
 >(function Input(
   {
     label,
+    labelClassName = "",
     error,
     icon,
     endAdornment,
@@ -47,7 +49,7 @@ export const Input = forwardRef<
       {label && (
         <label
           htmlFor={inputId}
-          className={`${inline ? "mb-0 whitespace-nowrap pt-2.5" : "mb-1.5 block"} text-sm font-medium`}
+          className={`${inline ? "mb-0 whitespace-nowrap pt-2.5" : "mb-1.5 block"} text-sm font-medium ${labelClassName}`}
         >
           {label}
         </label>
