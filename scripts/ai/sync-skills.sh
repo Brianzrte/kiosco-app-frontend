@@ -79,6 +79,7 @@ copy_with_marker() {
 
 declare -a source_skills=()
 for dir in "${src_dir}"/*/; do
+	[[ -d "ai/legacy/.claude/skills/$(basename "$dir")" ]] && continue
 	[[ -d "${dir}" ]] || continue
 	if [[ ! -f "${dir}SKILL.md" ]]; then
 		echo "aviso: $(basename "${dir}") no tiene SKILL.md; se omite" >&2
