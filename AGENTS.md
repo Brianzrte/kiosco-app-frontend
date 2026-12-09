@@ -6,6 +6,12 @@ El backend decide las reglas de negocio. Usá api<T>() y el proxy /api/backend/[
 
 Ejecutá npm test y npm run lint. Sumá npm run build cuando cambien tipos, page.tsx o route.ts. Para una interacción visible probá el recorrido, los estados de error y el foco con datos de prueba. Usá Playwright o Chrome MCP si están disponibles y el criterio requiere navegador.
 
+## Contexto antes de implementar
+
+1. Leé [Componentes y recorridos](ai/context/componentes.md) en la sección del cambio. Seguí la ruta, la vista, la función de `src/lib` y el consumidor afectado.
+2. Si cambia el intercambio con Go, contrastá el [contrato HTTP](ai/context/api-contract.md) y la [coordinación entre repos](ai/context/backend-coordination.md) con el router y el caso de uso de backend.
+3. Aplicá [Gitflow](ai/context/gitflow.md). En cada PR indicá qué guías revisaste y actualizá en ese mismo diff los recorridos, permisos, contratos o pruebas que cambien.
+
 ## Flujo de Codex
 
 - [Revisar el alcance del issue](.agents/skills/kiosco-ui-revisar-issue/SKILL.md)

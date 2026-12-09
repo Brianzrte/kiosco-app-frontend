@@ -21,12 +21,11 @@ chart library, ni date library, ni librería de formularios ni de iconos. Los
 gráficos son SVG escrito a mano en `src/components/reports/charts/`; los
 iconos son SVG escrito a mano en `src/components/ui/icons.tsx`.
 
-Agregar **cualquier otra** dependencia de runtime es **una decisión que se
-levanta al usuario y se registra en el `design.md` de un change**, no algo que
-se resuelve al paso. `motion` y `@formkit/auto-animate` ya están aprobadas: no
-hace falta volver a levantar esa decisión para usarlas, sólo respetar la
-jerarquía de mecanismos (CSS → Motion → AutoAnimate → excepcional) de
-`motion.md`.
+Para agregar otra dependencia de runtime, pedí la decisión a Brian y
+registrala en el issue. `motion` y `@formkit/auto-animate` ya están aprobadas.
+Para usarlas, respetá la jerarquía de mecanismos (CSS → Motion → AutoAnimate →
+excepcional) de `motion.md`. Para seguir el impacto en las pantallas, consultá
+[Componentes y recorridos](componentes.md).
 
 ## Mapa de `src/`
 
