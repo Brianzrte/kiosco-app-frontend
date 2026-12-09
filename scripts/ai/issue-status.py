@@ -26,9 +26,18 @@ def evaluate(issue, comments):
     return {"revision": digest, "revisado": reviewed, "implementacion_solicitada": requested, "listo": ready}
 
 
-def api(path, paginate=False):
-    flags = ["--paginate", "--slurp"] if paginate else []
-    return json.loads(subprocess.check_output(["gh", "api", *flags, path]))
+def api(path):
+    return json.loads(subprocess.check_output(["gh", "api", path]))
+
+
+def comments_for(path):
+    page = 1
+    while True:
+        entries = api(f"{path}/comments?per_page=100&page={page}")
+        yield from entries
+        if len(entries) < 100:
+            return
+        page += 1
 
 
 if __name__ == "__main__":
@@ -38,8 +47,8 @@ if __name__ == "__main__":
     parser.add_argument("--require-ready", action="store_true")
     args = parser.parse_args()
     path = f"repos/{args.repo}/issues/{args.issue}"
-    pages = api(path + "/comments?per_page=100", paginate=True)
-    result = evaluate(api(path), [entry for page in pages for entry in page])
+    comments = list(comments_for(path))
+    result = evaluate(api(path), comments)
     print(json.dumps(result, indent=2))
     if args.require_ready and not result["listo"]:
         raise SystemExit(2)
